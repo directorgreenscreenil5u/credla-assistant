@@ -125,7 +125,7 @@ input[type=file]{display:none}
 .tools.on{visibility:visible;pointer-events:auto}
 .tools.morphing{will-change:clip-path}
 form.pill.hide{opacity:0}
-.tools.closing .tile,.tools.closing .tl,.tools.closing .grab{opacity:0!important;transition:opacity .08s!important}
+.tools.closing{background:#FBFCFB!important}.tools.closing .tile,.tools.closing .tl{transition:none!important}
 
 /* voice life */
 #mic{animation:idle 2.4s ease-in-out infinite}
@@ -190,7 +190,7 @@ body.tools-open [data-act=tools] svg{transform:rotate(45deg)}
 .side{transition:transform .28s cubic-bezier(.2,.8,.2,1)!important}
 .pill,.g,.rb{-webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%)}
 .view{animation:none}
-.view.on{animation:vin .25s ease}
+
 @keyframes vin{from{opacity:0}to{opacity:1}}
 .ub,.ab{animation:pop .3s ease both}
 @keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
@@ -492,30 +492,27 @@ function morphOpen(T,src,endR){
   T.classList.add('mx','on');
   if(!src)return;
   const from=clipFrom(T,src),to=`inset(0px 0px 0px 0px round ${endR})`;
-  T.animate([{clipPath:from},{clipPath:to}],{duration:460,easing:EASE});
-  [...T.children].forEach((c,i)=>c.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:320,delay:120+i*25,easing:'ease-out',fill:'backwards'}));
-  src.animate([{opacity:1},{opacity:0},{opacity:0},{opacity:1}],{duration:520});
+  T.animate([{clipPath:from},{clipPath:to}],{duration:440,easing:EASE});
 }
 function morphClose(T,instant){
   if(!T.classList.contains('on'))return;const src=T._src;T._src=null;
   if(instant||!src||!document.contains(src)){T.classList.remove('on');setTimeout(()=>T.classList.remove('mx'),50);return}
   T.getAnimations().forEach(a=>a.cancel());
-  const an=T.animate([{clipPath:'inset(0px 0px 0px 0px round 30px)',opacity:1},{clipPath:clipFrom(T,src),opacity:.4}],{duration:300,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'});
+  const an=T.animate([{clipPath:'inset(0px 0px 0px 0px round 30px)'},{clipPath:clipFrom(T,src)}],{duration:300,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'});
   an.onfinish=()=>{T.classList.remove('on');setTimeout(()=>{an.cancel();T.classList.remove('mx')},60)};
-  src.animate([{opacity:0},{opacity:1}],{duration:200,delay:200,fill:'backwards'});
 }
 // voice: the Live button grows into the voice screen
 function morphToVoice(src){
-  const V=$('#voice');const P=$('#app').getBoundingClientRect(),b=src.getBoundingClientRect();
-  const x=b.left+b.width/2-P.left,y=b.top+b.height/2-P.top;V._o=[x,y];
-  show('voice');V.style.zIndex=8;V.style.animation='none';
-  V.animate([{clipPath:`circle(${b.width/2}px at ${x}px ${y}px)`},{clipPath:`circle(150% at ${x}px ${y}px)`}],{duration:560,easing:EASE}).onfinish=()=>{V.style.zIndex=''};
+  const V=$('#voice');V._src=src;show('voice');V.style.zIndex=8;
+  V.animate([{clipPath:clipFrom(V,src)},{clipPath:'inset(0px 0px 0px 0px round 0px)'}],{duration:480,easing:EASE}).onfinish=()=>{V.style.zIndex=''};
 }
 function morphFromVoice(to){
-  const V=$('#voice');const o=V._o;if(!o){show(to);return}
-  const back=$('#'+to);back.classList.add('on');back.style.animation='none';V.style.zIndex=8;
-  const an=V.animate([{clipPath:`circle(150% at ${o[0]}px ${o[1]}px)`},{clipPath:`circle(22px at ${o[0]}px ${o[1]}px)`}],{duration:420,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'});
-  an.onfinish=()=>{V.classList.remove('on');an.cancel();V.style.zIndex='';back.style.animation=''};
+  const V=$('#voice'),src=V._src,back=$('#'+to);
+  if(!src){show(to);return}
+  back.classList.add('on');V.style.zIndex=8;
+  const btn=back.querySelector('.live')||src;
+  const an=V.animate([{clipPath:'inset(0px 0px 0px 0px round 0px)'},{clipPath:clipFrom(V,btn)}],{duration:360,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'});
+  an.onfinish=()=>{V.classList.remove('on');V.style.zIndex='';an.cancel()};
 }
 $('#scrim').onclick=closeAll;
 
@@ -633,10 +630,8 @@ function closeTools(){
   T.getAnimations().forEach(a=>a.cancel());
   T.classList.remove('on');T.style.visibility='visible';T.classList.add('morphing','closing');
   form.classList.remove('hide');
-  form.animate([{opacity:0,transform:'scale(1.04,.92)'},{opacity:1,transform:'scale(.98,1.04)',offset:.6},{opacity:1,transform:'none'}],{duration:360,easing:'cubic-bezier(.3,1.4,.5,1)'});
-  const A=[0,0,0,0,34],B=rectIn(T,form);
-  const an=morph(T,A,B,spring(16,420,30),260);
-  T.animate([{opacity:1},{opacity:0}],{duration:260,easing:'ease-in'});
+  const B=rectIn(T,form);
+  const an=T.animate([{clipPath:'inset(0px 0px 0px 0px round 34px)'},{clipPath:`inset(${B[0]}px ${B[1]}px ${B[2]}px ${B[3]}px round ${B[4]}px)`}],{duration:300,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'});
   an.onfinish=()=>{T.style.visibility='';T.classList.remove('morphing','closing');an.cancel()};
 }
 // actions
