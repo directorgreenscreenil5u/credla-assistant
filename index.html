@@ -117,6 +117,9 @@ button{cursor:pointer}
 .note{font-size:12px;color:var(--sec);text-align:center;margin-top:6px}
 input[type=file]{display:none}
 [hidden]{display:none!important}
+.sheet.mx,.side.mx{transition:none!important}
+.sheet.mx.on,.side.mx.on{transform:none}
+
 /* bar-to-menu morph */
 .tools{transform:none!important;opacity:1!important;visibility:hidden;pointer-events:none;background:rgba(255,255,255,.9)!important}
 .tools.on{visibility:visible;pointer-events:auto}
@@ -439,7 +442,7 @@ function addBot(r,added){
   }
   if(state.cart.length&&(added.length||r.months)){
     const s=el('div','sum');const d=el('div');d.append(el('b',null,naira(total()/state.months)+' a month'),el('span',null,`${state.cart.length} item${state.cart.length>1?'s':''} · ${state.months} months · nothing to pay today`));
-    const btn=el('button','blk','Get it');btn.onclick=openPlan;s.append(d,btn);s.classList.add('later');extras.push(s);box.appendChild(s);
+    const btn=el('button','blk','Get it');btn.onclick=()=>openPlan(btn);s.append(d,btn);s.classList.add('later');extras.push(s);box.appendChild(s);
   }
   w.appendChild(box);$('#msgs').appendChild(w);scroll();
   (function step(){if(wi>=words.length){extras.forEach((e,i)=>setTimeout(()=>{e.classList.add('in');scroll()},120+i*140));return}
@@ -467,20 +470,53 @@ $$('[data-form]').forEach(f=>{
 $$('[data-say]').forEach(b=>b.onclick=()=>{closeAll();send(b.dataset.say)});
 
 // plan sheet
-function openPlan(){
-  closeAll();
+function renderPlan(){
   $('#psub').textContent=state.cart.length?state.cart.map(id=>CAT[id].n).join(', '):'';
   const po=$('#popts');po.textContent='';
   if(!state.cart.length){po.appendChild(el('div','empty','Your set is empty. Ask Credla to help you set up a space.'));$('#prows').style.display='none';$('#pstart').style.display='none'}
   else{$('#prows').style.display='';$('#pstart').style.display='';
-    [3,6,12].forEach(m=>{const b=el('button','opt'+(m===state.months?' on':''));b.append(el('span','rd'),el('span','l',m+' months'),el('span','r',naira(total()/m)+'/mo'));b.onclick=()=>{state.months=m;openPlan()};po.appendChild(b)});
+    [3,6,12].forEach(m=>{const b=el('button','opt'+(m===state.months?' on':''));b.append(el('span','rd'),el('span','l',m+' months'),el('span','r',naira(total()/m)+'/mo'));b.onclick=()=>{state.months=m;renderPlan()};po.appendChild(b)});
     const pr=$('#prows');pr.textContent='';
     [['Pay today','₦0'],['Delivery','After 3rd payment'],['Total',naira(total())]].forEach(([k,v])=>{const d=el('div');d.append(el('span',null,k),el('span',null,v));pr.appendChild(d)});
   }
-  $('#scrim').classList.add('on');$('#plan').classList.add('on');
 }
+function openPlan(src){closeAll(true);renderPlan();$('#scrim').classList.add('on');morphOpen($('#plan'),src&&src.getBoundingClientRect?src:null,'30px 30px 0 0')}
 $('#pstart').onclick=()=>{closeAll();toast('This is where checkout and ID check would start.')};
-function closeAll(){if($('#tools').classList.contains('on')){closeTools();}$('#scrim').classList.remove('on','light');$('#plan').classList.remove('on');$('#side').classList.remove('on')}
+function closeAll(instant){if($('#tools').classList.contains('on')){closeTools();}$('#scrim').classList.remove('on','light');morphClose($('#plan'),instant);morphClose($('#side'),instant)}
+// generic morph: panel grows out of the tapped button and shrinks back into it
+const EASE='cubic-bezier(.22,.9,.24,1)';
+function clipFrom(T,F){const t=T.getBoundingClientRect(),f=F.getBoundingClientRect();const r=Math.min(f.height,f.width)/2;
+  return `inset(${f.top-t.top}px ${t.right-f.right}px ${t.bottom-f.bottom}px ${f.left-t.left}px round ${r}px)`}
+function morphOpen(T,src,endR){
+  T._src=src;T.getAnimations().forEach(a=>a.cancel());
+  T.classList.add('mx','on');
+  if(!src)return;
+  const from=clipFrom(T,src),to=`inset(0px 0px 0px 0px round ${endR})`;
+  T.animate([{clipPath:from},{clipPath:to}],{duration:460,easing:EASE});
+  [...T.children].forEach((c,i)=>c.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:320,delay:120+i*25,easing:'ease-out',fill:'backwards'}));
+  src.animate([{opacity:1},{opacity:0},{opacity:0},{opacity:1}],{duration:520});
+}
+function morphClose(T,instant){
+  if(!T.classList.contains('on'))return;const src=T._src;T._src=null;
+  if(instant||!src||!document.contains(src)){T.classList.remove('on');setTimeout(()=>T.classList.remove('mx'),50);return}
+  T.getAnimations().forEach(a=>a.cancel());
+  const an=T.animate([{clipPath:'inset(0px 0px 0px 0px round 30px)',opacity:1},{clipPath:clipFrom(T,src),opacity:.4}],{duration:300,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'});
+  an.onfinish=()=>{T.classList.remove('on');setTimeout(()=>{an.cancel();T.classList.remove('mx')},60)};
+  src.animate([{opacity:0},{opacity:1}],{duration:200,delay:200,fill:'backwards'});
+}
+// voice: the Live button grows into the voice screen
+function morphToVoice(src){
+  const V=$('#voice');const P=$('#app').getBoundingClientRect(),b=src.getBoundingClientRect();
+  const x=b.left+b.width/2-P.left,y=b.top+b.height/2-P.top;V._o=[x,y];
+  show('voice');V.style.zIndex=8;V.style.animation='none';
+  V.animate([{clipPath:`circle(${b.width/2}px at ${x}px ${y}px)`},{clipPath:`circle(150% at ${x}px ${y}px)`}],{duration:560,easing:EASE}).onfinish=()=>{V.style.zIndex=''};
+}
+function morphFromVoice(to){
+  const V=$('#voice');const o=V._o;if(!o){show(to);return}
+  const back=$('#'+to);back.classList.add('on');back.style.animation='none';V.style.zIndex=8;
+  const an=V.animate([{clipPath:`circle(150% at ${o[0]}px ${o[1]}px)`},{clipPath:`circle(22px at ${o[0]}px ${o[1]}px)`}],{duration:420,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'});
+  an.onfinish=()=>{V.classList.remove('on');an.cancel();V.style.zIndex='';back.style.animation=''};
+}
 $('#scrim').onclick=closeAll;
 
 // photo
@@ -502,7 +538,7 @@ function vRender(you,r,added){
   if(you)vb.appendChild(el('div','you','“'+you+'”'));
   (added||[]).forEach(id=>{const c=el('div','fc');const t=el('div','t');t.appendChild(thumb(id));const d=el('div');
     d.append(el('b',null,CAT[id].n+' added'),el('span',null,'Now '+naira(total()/state.months)+' a month for '+state.months+' months'));
-    c.append(t,d);c.onclick=openPlan;vb.appendChild(c)});
+    c.append(t,d);c.onclick=()=>openPlan(c);vb.appendChild(c)});
   if(r){const p=el('p');vb.appendChild(p);(r.reply||'').split(/(\s+)/).forEach((t,i)=>{if(/^\s+$/.test(t))p.appendChild(document.createTextNode(t));else{const sp=el('span','w',t);sp.style.animationDelay=(i*0.03)+'s';p.appendChild(sp)}})}
 }
 async function speak(text){
@@ -606,15 +642,15 @@ function closeTools(){
 // actions
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
-  if(a==='menu'){$('#scrim').classList.add('on');$('#side').classList.add('on')}
+  if(a==='menu'){closeAll(true);$('#scrim').classList.add('on');morphOpen($('#side'),b,'0px 30px 30px 0px')}
   else if(a==='close')closeAll();
-  else if(a==='bag')openPlan();
+  else if(a==='bag')openPlan(b.closest('.side')?null:b);
   else if(a==='tools'){if($('#tools').classList.contains('on')){closeTools();return}openTools(b.closest('form'))}
   else if(a==='photo'){closeAll();$('#file').click()}
   else if(a==='camera'){closeAll();$('#cam').click()}
   else if(a==='dictate')dictateInto(b.closest('form').querySelector('input'));
-  else if(a==='voice'){closeAll();show('voice')}
-  else if(a==='endvoice'){stopListen(false);if(tts&&tts.stop)try{tts.stop()}catch(e){};if('speechSynthesis' in window)speechSynthesis.cancel();show(state.hist.length?'chat':'home')}
+  else if(a==='voice'){const inSide=!!b.closest('.side');closeAll(true);if(inSide)show('voice');else morphToVoice(b)}
+  else if(a==='endvoice'){stopListen(false);if(tts&&tts.stop)try{tts.stop()}catch(e){};if('speechSynthesis' in window)speechSynthesis.cancel();morphFromVoice(state.hist.length?'chat':'home')}
   else if(a==='lang')toast('Pidgin and Yoruba are coming soon.');
   else if(a==='new'){state.cart=[];state.hist=[];$('#msgs').textContent='';$('#vbody').textContent='';$('#vbody').style.display='none';$('#vgreet').style.display='';badges();closeAll();show('home')}
 });
