@@ -125,7 +125,8 @@ input[type=file]{display:none}
 .tools.on{visibility:visible;pointer-events:auto}
 .tools.morphing{will-change:clip-path}
 form.pill.hide{opacity:0}
-.tools.closing{background:#FBFCFB!important}.tools.closing .tile,.tools.closing .tl{transition:none!important}
+.tools.closing .tile,.tools.closing .tl,.tools.closing .grab{opacity:1!important;transform:none!important;transition:none!important}
+body.bar-front .composer{z-index:12}
 
 /* voice life */
 #mic{animation:idle 2.4s ease-in-out infinite}
@@ -502,17 +503,34 @@ function morphClose(T,instant){
   an.onfinish=()=>{T.classList.remove('on');setTimeout(()=>{an.cancel();T.classList.remove('mx')},60)};
 }
 // voice: the Live button grows into the voice screen
+function flip(el,fromRect,ms,ease,reverse){
+  const r=el.getBoundingClientRect();if(!fromRect||!r.width)return null;
+  const dx=fromRect.left+fromRect.width/2-(r.left+r.width/2),dy=fromRect.top+fromRect.height/2-(r.top+r.height/2);
+  const sx=fromRect.width/r.width,sy=fromRect.height/r.height;
+  const a={transform:`translate(${dx}px,${dy}px) scale(${sx},${sy})`},b={transform:'translate(0,0) scale(1,1)'};
+  return el.animate(reverse?[b,a]:[a,b],{duration:ms,easing:ease,fill:reverse?'forwards':'none'});
+}
 function morphToVoice(src){
-  const V=$('#voice');V._src=src;show('voice');V.style.zIndex=8;
-  V.animate([{clipPath:clipFrom(V,src)},{clipPath:'inset(0px 0px 0px 0px round 0px)'}],{duration:480,easing:EASE}).onfinish=()=>{V.style.zIndex=''};
+  const V=$('#voice'),from=src.closest('.view');V._src=src;V._from=from.id;
+  const liveR=src.getBoundingClientRect(),barR=src.closest('form').getBoundingClientRect(),hero=from.querySelector('.hero img');
+  const heroR=hero&&hero.offsetParent?hero.getBoundingClientRect():null;
+  show('voice');
+  flip($('#mic'),liveR,520,EASE);
+  const vb=$('#voice .vbar'),vr=vb.getBoundingClientRect();
+  vb.animate([{transform:`translateY(${barR.top-vr.top}px)`},{transform:'none'}],{duration:520,easing:EASE});
+  if(heroR){const g=$('#vgreet img');if(g&&g.offsetParent)flip(g,heroR,520,EASE)}
 }
 function morphFromVoice(to){
-  const V=$('#voice'),src=V._src,back=$('#'+to);
-  if(!src){show(to);return}
-  back.classList.add('on');V.style.zIndex=8;
-  const btn=back.querySelector('.live')||src;
-  const an=V.animate([{clipPath:'inset(0px 0px 0px 0px round 0px)'},{clipPath:clipFrom(V,btn)}],{duration:360,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'});
-  an.onfinish=()=>{V.classList.remove('on');V.style.zIndex='';an.cancel()};
+  const V=$('#voice'),back=$('#'+to);
+  back.classList.add('on');back.style.visibility='hidden';
+  const live=back.querySelector('.live'),liveR=live&&live.getBoundingClientRect(),barR=live&&live.closest('form').getBoundingClientRect();
+  back.style.visibility='';back.classList.remove('on');
+  if(!liveR){show(to);return}
+  V.style.zIndex=8;
+  const an=flip($('#mic'),liveR,340,'cubic-bezier(.4,0,.2,1)',true);
+  const vb=$('#voice .vbar'),vr=vb.getBoundingClientRect();
+  const an2=vb.animate([{transform:'none'},{transform:`translateY(${barR.top-vr.top}px)`}],{duration:340,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'});
+  an.onfinish=()=>{show(to);V.style.zIndex='';an.cancel();an2.cancel()};
 }
 $('#scrim').onclick=closeAll;
 
@@ -629,10 +647,10 @@ function closeTools(){
   if(!form||!T.classList.contains('on')){T.classList.remove('on');return}
   T.getAnimations().forEach(a=>a.cancel());
   T.classList.remove('on');T.style.visibility='visible';T.classList.add('morphing','closing');
-  form.classList.remove('hide');
+  form.classList.remove('hide');document.body.classList.add('bar-front');
   const B=rectIn(T,form);
-  const an=T.animate([{clipPath:'inset(0px 0px 0px 0px round 34px)'},{clipPath:`inset(${B[0]}px ${B[1]}px ${B[2]}px ${B[3]}px round ${B[4]}px)`}],{duration:300,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'});
-  an.onfinish=()=>{T.style.visibility='';T.classList.remove('morphing','closing');an.cancel()};
+  const an=T.animate([{clipPath:'inset(0px 0px 0px 0px round 34px)'},{clipPath:`inset(${B[0]}px ${B[1]}px ${B[2]}px ${B[3]}px round ${B[4]}px)`}],{duration:260,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'});
+  an.onfinish=()=>{T.style.visibility='';T.classList.remove('morphing','closing');document.body.classList.remove('bar-front');an.cancel()};
 }
 // actions
 document.addEventListener('click',e=>{
