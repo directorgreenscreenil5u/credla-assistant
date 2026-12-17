@@ -121,7 +121,8 @@ input[type=file]{display:none}
 .tools{transform:none!important;opacity:1!important;visibility:hidden;pointer-events:none;background:rgba(255,255,255,.9)!important}
 .tools.on{visibility:visible;pointer-events:auto}
 .tools.morphing{will-change:clip-path}
-form.pill.hide{opacity:0;transition:opacity .12s}
+form.pill.hide{opacity:0}
+.tools.closing .tile,.tools.closing .tl,.tools.closing .grab{opacity:0!important;transition:opacity .08s!important}
 
 /* voice life */
 #mic{animation:idle 2.4s ease-in-out infinite}
@@ -129,7 +130,7 @@ form.pill.hide{opacity:0;transition:opacity .12s}
 #mic.listen{animation:pu 1s ease-out infinite;transform:scale(1.08)}
 #mic.talk{background:#fff;animation:talk .7s ease-in-out infinite alternate}
 @keyframes talk{from{transform:scale(1)}to{transform:scale(1.1)}}
-.fog{transition:height .6s var(--spring)}
+.fog{transition:height .4s ease}
 #voice.listening .fog,#voice.talking .fog{height:330px;animation:breathe 1.6s ease-in-out infinite alternate}
 @keyframes breathe{from{opacity:.85}to{opacity:1;filter:saturate(1.4)}}
 #vwave{position:absolute;left:0;right:0;bottom:194px;z-index:3;display:flex;justify-content:center;gap:5px;height:34px;align-items:center;opacity:0;transition:opacity .3s}
@@ -150,15 +151,15 @@ form.pill.hide{opacity:0;transition:opacity .12s}
 @keyframes lg{0%,100%{transform:scale(1) rotate(0)}50%{transform:scale(.86) rotate(-12deg)}}
 .w{display:inline;opacity:0;filter:blur(6px);animation:wi .5s ease forwards}
 @keyframes wi{to{opacity:1;filter:blur(0)}}
-.later{opacity:0;transform:translateY(8px);transition:opacity .4s ease,transform .5s var(--spring)}
+.later{opacity:0;transform:translateY(6px);transition:opacity .3s ease,transform .3s ease}
 .later.in{opacity:1;transform:none}
 /* stronger bar morph */
-.pill.open{animation:goo .6s var(--spring)}
+
 @keyframes goo{0%{transform:scale(.97,1)}40%{transform:scale(1.015,1.02)}70%{transform:scale(.995,1)}100%{transform:none}}
-#home .hero{transition:transform .5s var(--spring),opacity .35s}
+#home .hero{transition:transform .3s ease,opacity .3s}
 #home.typing-on .hero{transform:translateY(-60px) scale(.94);opacity:.55}
 
-.pill{transition:height .5s var(--spring),border-radius .5s var(--spring),padding .5s var(--spring),box-shadow .3s}
+.pill{transition:height .3s cubic-bezier(.2,.8,.2,1),border-radius .3s,padding .3s,box-shadow .3s}
 .pill.open{height:120px;flex-wrap:wrap;align-content:space-between;padding:14px 8px 8px;border-radius:28px;box-shadow:0 1px 2px rgba(14,17,22,.05),0 18px 44px rgba(20,130,58,.16)}
 .pill.open input{order:-1;flex:1 0 100%;padding:0 12px;height:30px}
 .pill.open .sp2{flex:1}
@@ -166,8 +167,8 @@ form.pill.hide{opacity:0;transition:opacity .12s}
 
 /* liquid glass + morph */
 :root{--spring:cubic-bezier(.34,1.45,.5,1);--glass:rgba(255,255,255,.62)}
-button,.blk,.big,.chip,.tile,.tl,.opt,.g,.rb,.ib{transition:transform .35s var(--spring),background .2s,opacity .2s}
-button:active,.g:active,.rb:active{transform:scale(.9)}
+button,.blk,.big,.chip,.tile,.tl,.opt,.g,.rb,.ib{transition:transform .15s ease,background .2s,opacity .2s}
+button:active,.g:active,.rb:active{transform:scale(.96)}
 .tile:active,.tl:active,.opt:active,.big:active,.blk:active{transform:scale(.96)}
 .tools{background:var(--glass)!important;-webkit-backdrop-filter:blur(28px) saturate(190%);backdrop-filter:blur(28px) saturate(190%);border:1px solid rgba(255,255,255,.7);box-shadow:0 20px 60px rgba(14,17,22,.18),inset 0 1px 0 rgba(255,255,255,.9)!important;
  transform:scale(.08);opacity:0;border-radius:34px;transform-origin:var(--ox,30px) var(--oy,100%);transition:transform .55s var(--spring),opacity .22s ease,border-radius .55s var(--spring)!important;pointer-events:none}
@@ -182,16 +183,16 @@ body.tools-open [data-act=tools] svg{transform:rotate(45deg)}
 #scrim{transition:opacity .3s ease;opacity:0;display:block!important;pointer-events:none}
 #scrim.on{opacity:1;pointer-events:auto}
 #scrim.light{background:rgba(255,255,255,.25);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-.sheet{transition:transform .55s var(--spring)!important;background:rgba(255,255,255,.86);-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%)}
-.side{transition:transform .5s var(--spring)!important}
+.sheet{transition:transform .32s cubic-bezier(.2,.8,.2,1)!important;background:rgba(255,255,255,.86);-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%)}
+.side{transition:transform .28s cubic-bezier(.2,.8,.2,1)!important}
 .pill,.g,.rb{-webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%)}
 .view{animation:none}
-.view.on{animation:vin .45s var(--spring)}
-@keyframes vin{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:none}}
-.ub,.ab{animation:pop .5s var(--spring) both}
-@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
-.card{animation:pop .55s var(--spring) both}.card:nth-child(2){animation-delay:.06s}.card:nth-child(3){animation-delay:.12s}.card:nth-child(4){animation-delay:.18s}
-#mic{transition:transform .4s var(--spring),background .3s,width .4s var(--spring)}
+.view.on{animation:vin .25s ease}
+@keyframes vin{from{opacity:0}to{opacity:1}}
+.ub,.ab{animation:pop .3s ease both}
+@keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.card{animation:pop .3s ease both}.card:nth-child(2){animation-delay:.06s}.card:nth-child(3){animation-delay:.12s}.card:nth-child(4){animation-delay:.18s}
+#mic{transition:transform .2s ease,background .3s}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 </style>
@@ -593,11 +594,14 @@ function openTools(form){
 function closeTools(){
   const T=$('#tools'),form=morphFrom;document.body.classList.remove('tools-open');$('#scrim').classList.remove('on','light');
   if(!form||!T.classList.contains('on')){T.classList.remove('on');return}
-  T.classList.remove('on');T.style.visibility='visible';T.classList.add('morphing');
+  T.getAnimations().forEach(a=>a.cancel());
+  T.classList.remove('on');T.style.visibility='visible';T.classList.add('morphing','closing');
+  form.classList.remove('hide');
+  form.animate([{opacity:0,transform:'scale(1.04,.92)'},{opacity:1,transform:'scale(.98,1.04)',offset:.6},{opacity:1,transform:'none'}],{duration:360,easing:'cubic-bezier(.3,1.4,.5,1)'});
   const A=[0,0,0,0,34],B=rectIn(T,form);
-  const an=morph(T,A,B,spring(34,300,22),560);
-  an.onfinish=()=>{T.style.visibility='';T.classList.remove('morphing');an.cancel();form.classList.remove('hide');
-    form.animate([{transform:'scale(1.06,.9)'},{transform:'scale(.97,1.05)'},{transform:'scale(1.01,.99)'},{transform:'none'}],{duration:480,easing:'ease-out'})};
+  const an=morph(T,A,B,spring(16,420,30),260);
+  T.animate([{opacity:1},{opacity:0}],{duration:260,easing:'ease-in'});
+  an.onfinish=()=>{T.style.visibility='';T.classList.remove('morphing','closing');an.cancel()};
 }
 // actions
 document.addEventListener('click',e=>{
