@@ -117,6 +117,16 @@ button{cursor:pointer}
 .note{font-size:12px;color:var(--sec);text-align:center;margin-top:6px}
 input[type=file]{display:none}
 [hidden]{display:none!important}
+.blob{position:absolute;left:0;top:0;width:64px;height:64px;margin:-32px 0 0 -32px;z-index:20;pointer-events:none;
+ background:radial-gradient(circle at 35% 30%,#7DDC9A,#2FA84F 60%,#14823A);border-radius:50%;will-change:transform,border-radius;
+ box-shadow:0 10px 30px rgba(20,130,58,.35);display:flex;align-items:center;justify-content:center}
+.blob i{display:block;width:4px;height:14px;margin:0 2px;border-radius:2px;background:#fff;animation:wv .7s ease-in-out infinite}
+.blob i:nth-child(2){animation-delay:.1s}.blob i:nth-child(3){animation-delay:.2s}.blob i:nth-child(4){animation-delay:.3s}
+#voice .fog{will-change:transform}
+
+html,body{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.tools,.sheet,.side,#voice{will-change:clip-path}
+
 .sheet.mx,.side.mx{transition:none!important}
 .sheet.mx.on,.side.mx.on{transform:none}
 
@@ -174,7 +184,7 @@ body.bar-front .composer{z-index:12}
 button,.blk,.big,.chip,.tile,.tl,.opt,.g,.rb,.ib{transition:transform .15s ease,background .2s,opacity .2s}
 button:active,.g:active,.rb:active{transform:scale(.96)}
 .tile:active,.tl:active,.opt:active,.big:active,.blk:active{transform:scale(.96)}
-.tools{background:var(--glass)!important;-webkit-backdrop-filter:blur(28px) saturate(190%);backdrop-filter:blur(28px) saturate(190%);border:1px solid rgba(255,255,255,.7);box-shadow:0 20px 60px rgba(14,17,22,.18),inset 0 1px 0 rgba(255,255,255,.9)!important;
+.tools{background:#F8FAF8!important;border:1px solid rgba(255,255,255,.7);box-shadow:0 20px 60px rgba(14,17,22,.18),inset 0 1px 0 rgba(255,255,255,.9)!important;
  transform:scale(.08);opacity:0;border-radius:34px;transform-origin:var(--ox,30px) var(--oy,100%);transition:transform .55s var(--spring),opacity .22s ease,border-radius .55s var(--spring)!important;pointer-events:none}
 .tools.on{transform:none;opacity:1;pointer-events:auto}
 .tools .tile{background:rgba(255,255,255,.75);box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 1px 2px rgba(14,17,22,.04)}
@@ -186,10 +196,10 @@ button:active,.g:active,.rb:active{transform:scale(.96)}
 body.tools-open [data-act=tools] svg{transform:rotate(45deg)}
 #scrim{transition:opacity .3s ease;opacity:0;display:block!important;pointer-events:none}
 #scrim.on{opacity:1;pointer-events:auto}
-#scrim.light{background:rgba(255,255,255,.25);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-.sheet{transition:transform .32s cubic-bezier(.2,.8,.2,1)!important;background:rgba(255,255,255,.86);-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%)}
+#scrim.light{background:rgba(14,17,22,.12);}
+.sheet{transition:transform .32s cubic-bezier(.2,.8,.2,1)!important;background:#fff;}
 .side{transition:transform .28s cubic-bezier(.2,.8,.2,1)!important}
-.pill,.g,.rb{-webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%)}
+.pill,.g,.rb{}
 .view{animation:none}
 
 @keyframes vin{from{opacity:0}to{opacity:1}}
@@ -510,29 +520,46 @@ function flip(el,fromRect,ms,ease,reverse){
   const a={transform:`translate(${dx}px,${dy}px) scale(${sx},${sy})`},b={transform:'translate(0,0) scale(1,1)'};
   return el.animate(reverse?[b,a]:[a,b],{duration:ms,easing:ease,fill:reverse?'forwards':'none'});
 }
+function centerIn(r,P){return [r.left+r.width/2-P.left,r.top+r.height/2-P.top]}
+function blobPath(a,b,s0,s1,rev){
+  const mx=(a[0]+b[0])/2+(b[0]<a[0]?40:-40),my=Math.min(a[1],b[1])-70;
+  const k=[
+   {transform:`translate(${a[0]}px,${a[1]}px) scale(${s0})`,borderRadius:'50%',offset:0},
+   {transform:`translate(${(a[0]*.6+mx*.4)}px,${(a[1]*.5+my*.5)}px) scale(${s0*1.25},${s0*0.85})`,borderRadius:'58% 42% 50% 50% / 45% 55% 45% 55%',offset:.25},
+   {transform:`translate(${mx}px,${my}px) scale(${(s0+s1)/2*1.15},${(s0+s1)/2*1.25})`,borderRadius:'42% 58% 63% 37% / 55% 40% 60% 45%',offset:.55},
+   {transform:`translate(${b[0]}px,${b[1]+6}px) scale(${s1*1.12},${s1*0.88})`,borderRadius:'50% 50% 46% 54% / 56% 56% 44% 44%',offset:.82},
+   {transform:`translate(${b[0]}px,${b[1]}px) scale(${s1})`,borderRadius:'50%',offset:1}];
+  return rev?k.reverse().map((f,i,arr)=>({...f,offset:1-f.offset})):k;
+}
 function morphToVoice(src){
-  const V=$('#voice'),from=src.closest('.view');V._src=src;V._from=from.id;
-  const liveR=src.getBoundingClientRect(),barR=src.closest('form').getBoundingClientRect(),hero=from.querySelector('.hero img');
-  const heroR=hero&&hero.offsetParent?hero.getBoundingClientRect():null;
-  show('voice');
-  flip($('#mic'),liveR,520,EASE);
+  const V=$('#voice'),P=$('#app').getBoundingClientRect(),from=src.closest('.view');V._src=src;
+  const a=centerIn(src.getBoundingClientRect(),P),barR=src.closest('form').getBoundingClientRect();
+  show('voice');const mic=$('#mic');const b=centerIn(mic.getBoundingClientRect(),P);
+  const bl=document.createElement('div');bl.className='blob';bl.innerHTML='<i></i><i></i><i></i><i></i>';$('#app').appendChild(bl);
+  mic.style.visibility='hidden';
+  const an=bl.animate(blobPath(a,b,44/64,1),{duration:640,easing:'cubic-bezier(.45,0,.2,1)'});
+  an.onfinish=()=>{mic.style.visibility='';bl.remove();mic.animate([{transform:'scale(1.12)'},{transform:'scale(.96)'},{transform:'none'}],{duration:360,easing:'ease-out'})};
   const vb=$('#voice .vbar'),vr=vb.getBoundingClientRect();
   vb.animate([{transform:`translateY(${barR.top-vr.top}px)`},{transform:'none'}],{duration:520,easing:EASE});
-  if(heroR){const g=$('#vgreet img');if(g&&g.offsetParent)flip(g,heroR,520,EASE)}
+  $('#voice .fog').animate([{transform:'translateY(100%)'},{transform:'none'}],{duration:700,easing:EASE});
 }
 function morphFromVoice(to){
-  const V=$('#voice'),back=$('#'+to);
+  const V=$('#voice'),back=$('#'+to),P=$('#app').getBoundingClientRect();
   back.classList.add('on');back.style.visibility='hidden';
-  const live=back.querySelector('.live'),liveR=live&&live.getBoundingClientRect(),barR=live&&live.closest('form').getBoundingClientRect();
+  const live=back.querySelector('.live');const lr=live&&live.getBoundingClientRect();const barR=live&&live.closest('form').getBoundingClientRect();
   back.style.visibility='';back.classList.remove('on');
-  if(!liveR){show(to);return}
-  V.style.zIndex=8;
-  const an=flip($('#mic'),liveR,340,'cubic-bezier(.4,0,.2,1)',true);
+  if(!lr){show(to);return}
+  const mic=$('#mic'),a=centerIn(mic.getBoundingClientRect(),P),b=centerIn(lr,P);
+  const bl=document.createElement('div');bl.className='blob';bl.innerHTML='<i></i><i></i><i></i><i></i>';$('#app').appendChild(bl);
+  mic.style.visibility='hidden';V.style.zIndex=8;
   const vb=$('#voice .vbar'),vr=vb.getBoundingClientRect();
-  const an2=vb.animate([{transform:'none'},{transform:`translateY(${barR.top-vr.top}px)`}],{duration:340,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'});
-  an.onfinish=()=>{show(to);V.style.zIndex='';an.cancel();an2.cancel()};
+  const an2=vb.animate([{transform:'none'},{transform:`translateY(${barR.top-vr.top}px)`}],{duration:420,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'});
+  const an3=$('#voice .fog').animate([{transform:'none'},{transform:'translateY(100%)'}],{duration:420,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'});
+  setTimeout(()=>{show(to);V.style.zIndex='';an2.cancel();an3.cancel();mic.style.visibility=''},300);
+  const an=bl.animate(blobPath(a,b,1,44/64),{duration:560,easing:'cubic-bezier(.45,0,.2,1)'});
+  an.onfinish=()=>{bl.remove();live.animate([{transform:'scale(1.15)'},{transform:'none'}],{duration:260,easing:'ease-out'})};
 }
-$('#scrim').onclick=closeAll;
+$('#scrim').addEventListener('pointerdown',e=>{e.preventDefault();closeAll()});
 
 // photo
 ['#file','#cam'].forEach(sel=>$(sel).addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
@@ -638,9 +665,8 @@ function openTools(form){
   const T=$('#tools');morphFrom=form;T.classList.add('on','morphing');
   const A=rectIn(T,form),B=[0,0,0,0,34];form.classList.add('hide');document.body.classList.add('tools-open');
   $('#scrim').classList.add('on','light');
-  const c=spring(50,260,15);morph(T,A,B,c,830).onfinish=()=>T.classList.remove('morphing');
-  T.style.transformOrigin='50% 100%';
-  T.animate(c.map(p=>({transform:`scale(${1+Math.max(0,p-1)*0.18},${1+Math.max(0,p-1)*0.35})`})),{duration:830,easing:'linear'});
+  T._open=T.animate([{clipPath:`inset(${A[0]}px ${A[1]}px ${A[2]}px ${A[3]}px round ${A[4]}px)`},{clipPath:'inset(0px 0px 0px 0px round 34px)'}],{duration:520,easing:'cubic-bezier(.3,1.35,.45,1)'});
+  T._open.onfinish=()=>T.classList.remove('morphing');
 }
 function closeTools(){
   const T=$('#tools'),form=morphFrom;document.body.classList.remove('tools-open');$('#scrim').classList.remove('on','light');
