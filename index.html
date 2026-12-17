@@ -125,7 +125,7 @@ input[type=file]{display:none}
 #voice .fog{will-change:transform}
 
 html,body{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-.tools,.sheet,.side,#voice{will-change:clip-path}
+.tools{will-change:clip-path}.sheet,.side{will-change:transform}
 
 .sheet.mx,.side.mx{transition:none!important}
 .sheet.mx.on,.side.mx.on{transform:none}
@@ -197,8 +197,8 @@ body.tools-open [data-act=tools] svg{transform:rotate(45deg)}
 #scrim{transition:opacity .3s ease;opacity:0;display:block!important;pointer-events:none}
 #scrim.on{opacity:1;pointer-events:auto}
 #scrim.light{background:rgba(14,17,22,.12);}
-.sheet{transition:transform .32s cubic-bezier(.2,.8,.2,1)!important;background:#fff;}
-.side{transition:transform .28s cubic-bezier(.2,.8,.2,1)!important}
+.sheet{transition:transform .38s cubic-bezier(.32,.72,0,1)!important;background:#fff;}
+.side{transition:transform .34s cubic-bezier(.32,.72,0,1)!important}
 .pill,.g,.rb{}
 .view{animation:none}
 
@@ -491,9 +491,9 @@ function renderPlan(){
     [['Pay today','₦0'],['Delivery','After 3rd payment'],['Total',naira(total())]].forEach(([k,v])=>{const d=el('div');d.append(el('span',null,k),el('span',null,v));pr.appendChild(d)});
   }
 }
-function openPlan(src){closeAll(true);renderPlan();$('#scrim').classList.add('on');morphOpen($('#plan'),src&&src.getBoundingClientRect?src:null,'30px 30px 0 0')}
+function openPlan(src){closeAll(true);renderPlan();$('#scrim').classList.add('on');$('#plan').classList.add('on')}
 $('#pstart').onclick=()=>{closeAll();toast('This is where checkout and ID check would start.')};
-function closeAll(instant){if($('#tools').classList.contains('on')){closeTools();}$('#scrim').classList.remove('on','light');morphClose($('#plan'),instant);morphClose($('#side'),instant)}
+function closeAll(instant){if($('#tools').classList.contains('on')){closeTools();}$('#scrim').classList.remove('on','light');$('#plan').classList.remove('on');$('#side').classList.remove('on')}
 // generic morph: panel grows out of the tapped button and shrinks back into it
 const EASE='cubic-bezier(.22,.9,.24,1)';
 function clipFrom(T,F){const t=T.getBoundingClientRect(),f=F.getBoundingClientRect();const r=Math.min(f.height,f.width)/2;
@@ -598,10 +598,14 @@ async function voiceSend(text,image){
   // mirror into chat too
   addUser(text,image?URL.createObjectURL(image):null);addBot(r,added);
   vRender(text,r,added);setMic('talk');vstat('Credla is talking…');
-  await speak(r.reply);setMic('');vstat(demoMode?'Tap the mic for the next line':'Tap the mic to answer');
+  await speak(r.reply);setMic('');
+  if(voiceOn&&$('#voice').classList.contains('on')){
+    if(demoMode){if(demoIx<DEMO.length){vstat('Your turn…');setTimeout(()=>{if(voiceOn)runDemo()},700)}else vstat('That’s the demo. Type below to keep talking.')}
+    else{vstat('Listening…');setTimeout(()=>{if(voiceOn&&!vListening)startListening()},350)}
+  }else vstat('Tap the mic to talk');
 }
 let demoMode=false,demoIx=0;
-const DEMO=['I just moved into a mini flat. I can do 100k a month.','Add a kettle too.','Can I spread it over twelve months?'];
+const DEMO=['I just moved into a mini flat. I can do 100k a month.','Add a kettle too.','Can I spread it over 12 months?'];
 async function runDemo(){
   demoMode=true;if(state.busy)return;
   const line=DEMO[demoIx%DEMO.length];demoIx++;
@@ -611,17 +615,19 @@ async function runDemo(){
   const ws=line.split(' ');for(let i=0;i<ws.length;i++){await new Promise(r=>setTimeout(r,170+Math.random()*90));p.textContent=ws.slice(0,i+1).join(' ')}
   await new Promise(r=>setTimeout(r,500));
   state.busy=true;await voiceSend(line);state.busy=false;
-  showVoiceType();
+  if(demoIx>=DEMO.length)showVoiceType();
 }
 function stopListen(sendIt){
   vListening=false;clearTimeout(vTimer);setMic('');
   if(dict&&dict.stop){try{dict.stop()}catch(e){}}
   if(rec){try{rec.stop()}catch(e){}rec=null}
   const t=vText;vText='';
-  if(sendIt&&t.trim())voiceSend(t);else if(!state.busy)vstat('Tap the mic and start talking');
+  if(sendIt&&t.trim())voiceSend(t);else if(sendIt&&voiceOn&&!state.busy){setTimeout(()=>{if(voiceOn&&!vListening)startListening()},300)}else if(!state.busy)vstat('Tap the mic and start talking');
 }
-$('#mic').onclick=()=>{
-  if(vListening){stopListen(true);return}
+let voiceOn=false,micWorked=false;
+$('#mic').onclick=()=>{if(vListening){stopListen(true);return}if(!voiceOn)voiceOn=true;startListening()};
+function startListening(){
+  if(vListening||state.busy)return;
   if(tts&&tts.stop){try{tts.stop()}catch(e){}}if('speechSynthesis' in window)speechSynthesis.cancel();
   vText='';
   if(dict){
@@ -631,15 +637,15 @@ $('#mic').onclick=()=>{
       dict.onFinal(({text})=>{if(!vListening)return;vText+=(vText?' ':'')+text;vstat(vText);clearTimeout(vTimer);vTimer=setTimeout(()=>stopListen(true),1400)});
       dict.onState(({state:s})=>{if(s==='idle'&&vListening)stopListen(true)});
     }
-    dict.start().catch(e=>{vListening=false;setMic('');runDemo()});
+    dict.start().then(()=>{micWorked=true}).catch(e=>{vListening=false;setMic('');if(micWorked)vstat('Tap the mic to answer');else runDemo()});
     return;
   }
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(SR){
     try{rec=new SR();rec.lang='en-NG';rec.interimResults=true;rec.continuous=false;
-      rec.onresult=ev=>{let fin='',part='';for(const r of ev.results){if(r.isFinal)fin+=r[0].transcript;else part+=r[0].transcript}if(fin)vText=fin;vstat(fin||part||'Listening…')};
+      rec.onresult=ev=>{micWorked=true;let fin='',part='';for(const r of ev.results){if(r.isFinal)fin+=r[0].transcript;else part+=r[0].transcript}if(fin)vText=fin;vstat(fin||part||'Listening…')};
       rec.onend=()=>{if(vListening)stopListen(true)};
-      rec.onerror=()=>{vListening=false;rec=null;setMic('');runDemo()};
+      rec.onerror=ev=>{const er=ev&&ev.error;vListening=false;rec=null;setMic('');if(er==='no-speech'||er==='aborted'||er==='network'){if(voiceOn&&!micWorked)micWorked=true;if(voiceOn)setTimeout(()=>startListening(),300)}else if(micWorked){vstat('Tap the mic to talk')}else runDemo()};
       rec.start();vListening=true;setMic('listen');vstat('Listening…');return;
     }catch(e){}
   }
@@ -681,15 +687,15 @@ function closeTools(){
 // actions
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
-  if(a==='menu'){closeAll(true);$('#scrim').classList.add('on');morphOpen($('#side'),b,'0px 30px 30px 0px')}
+  if(a==='menu'){closeAll(true);$('#scrim').classList.add('on');$('#side').classList.add('on')}
   else if(a==='close')closeAll();
   else if(a==='bag')openPlan(b.closest('.side')?null:b);
   else if(a==='tools'){if($('#tools').classList.contains('on')){closeTools();return}openTools(b.closest('form'))}
   else if(a==='photo'){closeAll();$('#file').click()}
   else if(a==='camera'){closeAll();$('#cam').click()}
   else if(a==='dictate')dictateInto(b.closest('form').querySelector('input'));
-  else if(a==='voice'){const inSide=!!b.closest('.side');closeAll(true);if(inSide)show('voice');else morphToVoice(b)}
-  else if(a==='endvoice'){stopListen(false);if(tts&&tts.stop)try{tts.stop()}catch(e){};if('speechSynthesis' in window)speechSynthesis.cancel();morphFromVoice(state.hist.length?'chat':'home')}
+  else if(a==='voice'){const inSide=!!b.closest('.side');closeAll(true);if(inSide)show('voice');else morphToVoice(b);voiceOn=true;demoIx=0;setTimeout(()=>{if(voiceOn)startListening()},inSide?100:650)}
+  else if(a==='endvoice'){voiceOn=false;stopListen(false);if(tts&&tts.stop)try{tts.stop()}catch(e){};if('speechSynthesis' in window)speechSynthesis.cancel();morphFromVoice(state.hist.length?'chat':'home')}
   else if(a==='lang')toast('Pidgin and Yoruba are coming soon.');
   else if(a==='new'){state.cart=[];state.hist=[];$('#msgs').textContent='';$('#vbody').textContent='';$('#vbody').style.display='none';$('#vgreet').style.display='';badges();closeAll();show('home')}
 });
