@@ -374,7 +374,7 @@ async function getSample(){if(sample)return sample;try{if(window.claude)sample=a
 function prompt(userText){
   const cat=Object.entries(CAT).map(([id,c])=>`${id}: ${c.n}, ₦${c.p.toLocaleString()} (₦${Math.round(mo(c.p)).toLocaleString()}/mo over ${state.months} months)`).join('\n');
   const cart=state.cart.length?state.cart.map(id=>CAT[id].n).join(', ')+` = ${naira(mo(total()/(1+FEE)))}/mo over ${state.months} months`:'empty';
-  const conv=state.hist.slice(-12).map(m=>(m.role==='user'?'Customer: ':'Credla: ')+m.content).join('\n');
+  const conv=state.hist.slice(-13,-1).map(m=>(m.role==='user'?'Customer: ':'Credla: ')+m.content).join('\n');
   return `You are Credla, the shopping friend inside the Credla app in Lagos. Credla sells home items and solar, and people pay monthly: nothing to pay today, plans of 3, 6 or 12 months, a small 2% service fee, and we deliver after the 3rd payment.
 
 Who you are: think of a warm, curious friend who genuinely cares, like the friendly companion in the Tolan app. You notice how the person feels and react to it first, like a real person would ("A new place! That's a big deal, congrats."). You're playful and kind, never salesy, never robotic. You speak simple, natural Nigerian English. You can drop in a light, friendly touch now and then, but never overdo it.
@@ -386,6 +386,9 @@ How you talk:
 - When you recommend, pick a small, sensible set for their life, say it plainly ("a sofa, a microwave and a pot set") and give the monthly total in naira, never long numbers lists.
 - Explain things in everyday words. Never mention ids, JSON, catalogues or systems.
 - If they're stressed about money, be reassuring and suggest a longer plan or fewer items.
+- Answer exactly what they asked, using the whole conversation. If they ask a question, answer that question first, even if it's not about products (how delivery works, what happens if they miss a payment, who you are).
+- Their words may come from voice, so they can have small transcription mistakes ("micro wave", "100 k", "so far" for "sofa"). Work out what they most likely meant. If it's genuinely unclear, say what you think they meant and check ("You mean the sofa, right?") instead of guessing something unrelated.
+- Never change the subject or recommend things they didn't ask about.
 
 What we sell (id: item, full price, monthly over ${state.months} months):
 ${cat}
@@ -400,6 +403,7 @@ Reply ONLY with JSON: {"reply":"what you say to them","add":["ids to put in thei
 
 // built-in fallback so it always answers, even where the AI isn't reachable
 function localReply(t){
+  if(!t||!t.trim())return {reply:'I’m here. What would you like to sort out today?',add:[],remove:[],months:null};
   const q=t.toLowerCase(); const r={reply:'',add:[],remove:[],months:null};
   const m=q.match(/(\d[\d,\.]*)\s*(k|thousand)?/); let budget=null;
   if(m){budget=parseFloat(m[1].replace(/,/g,''));if(m[2]||budget<1000)budget*=1000}
@@ -430,15 +434,17 @@ function localReply(t){
 function mo2(p){return p*(1+FEE)/state.months}
 
 async function ask(userText,image){
-  const s=await Promise.race([getSample(),new Promise(r=>setTimeout(()=>r(null),3000))]);
+  const s=await Promise.race([getSample(),new Promise(r=>setTimeout(()=>r(null),window.claude?9000:0))]);
   if(!s) return localReply(userText||'');
   const opts={cache:false,modelTier:'default'};
   let p=prompt(userText);
   if(image){opts.images=[image];p+='\nThe customer sent a photo of their room. Look at it, say briefly what you see and what fits the space.'}
-  try{const v=await s.json(p,opts);return (v&&typeof v==='object')?v:{reply:String(v||'')}}
-  catch(e){
-    return localReply(userText||'');
+  for(let a=0;a<2;a++){
+    try{const v=await s.json(p,opts);if(v&&typeof v==='object'&&v.reply)return v;if(v&&typeof v!=='object')return {reply:String(v)}}
+    catch(e){}
   }
+  // never guess with a canned answer when the real AI is there but hiccuped
+  return {reply:'Sorry, I didn’t quite get that. Can you say it again for me?',add:[],remove:[],months:null};
 }
 function apply(r){
   const added=[];
@@ -586,7 +592,7 @@ function dictateInto(inp){
   dict._target=inp;dict.start().catch(()=>toast('Couldn’t start the mic.'));
 }
 // voice
-let vListening=false,vText='',vTimer=null,rec=null;
+let vListening=false,vText='',vTimer=null,rec=null,srKeep='';
 const vstat=t=>$('#vstat').textContent=t;
 function setMic(s){const m=$('#mic');m.classList.toggle('listen',s==='listen');m.classList.toggle('think',s==='think');m.classList.toggle('talk',s==='talk');const v=$('#voice');v.classList.toggle('listening',s==='listen');v.classList.toggle('talking',s==='talk')}
 function vRender(you,r,added){
@@ -654,8 +660,8 @@ async function runDemo(){
 function stopListen(sendIt){
   vListening=false;clearTimeout(vTimer);setMic('');
   if(dict&&dict.stop){try{dict.stop()}catch(e){}}
-  if(rec){try{rec.stop()}catch(e){}rec=null}
-  const t=vText;vText='';
+  if(rec){const r=rec;rec=null;try{r.stop()}catch(e){}}
+  const t=vText;vText='';srKeep='';
   if(sendIt&&t.trim())voiceSend(t);else if(sendIt&&voiceOn&&!state.busy){setTimeout(()=>{if(voiceOn&&!vListening)startListening(true)},200)}
 }
 let voiceOn=false,micWorked=false;
@@ -667,9 +673,9 @@ function startListening(auto){
   if(dict){
     vListening=true;setMic('listen');vstat('');
     if(!dict._wired){dict._wired=true;
-      dict.onPartial(({text})=>{if(vListening)vstat(text||'Listening…')});
-      dict.onFinal(({text})=>{if(!vListening)return;vText+=(vText?' ':'')+text;vstat(vText);clearTimeout(vTimer);vTimer=setTimeout(()=>stopListen(true),1000)});
-      dict.onState(({state:s})=>{if(s==='idle'&&vListening)stopListen(true)});
+      dict.onPartial(({text})=>{if(!vListening)return;vstat(((vText?vText+' ':'')+(text||'')).trim());if(text)armTurn((vText?vText+' ':'')+text)});
+      dict.onFinal(({text})=>{if(!vListening)return;vText+=(vText?' ':'')+text;vstat(vText);armTurn(vText)});
+      dict.onState(({state:s})=>{if(s==='idle'&&vListening){if(vText.trim())armTurn(vText);else stopListen(true)}});
     }
     dict.start().then(()=>{micWorked=true}).catch(e=>{vListening=false;setMic('');if(micWorked||auto){if(!srListen())tapWake(true)}else runDemo()});
     return;
@@ -678,14 +684,23 @@ function startListening(auto){
   runDemo();
 };
 
+
+// end of turn: wait longer when the sentence sounds unfinished, so Credla never cuts you off
+const OPEN_END=/\b(and|but|so|or|because|cause|like|um+|uh+|er+|the|a|an|to|for|with|of|in|on|my|i|i'm|im|is|was|that|which|if|then|also|maybe|about|want|need|can|could|would|just|actually|basically)\s*[,.]?$/i;
+function turnWait(t){t=(t||'').trim();const words=t.split(/\s+/).filter(Boolean).length;
+  if(!t)return 2600;if(OPEN_END.test(t))return 3000;if(words<4)return 2400;if(/[?.!]$/.test(t))return 1500;return 1900}
+function armTurn(t){clearTimeout(vTimer);vTimer=setTimeout(()=>{if(vListening&&vText.trim())stopListen(true)},turnWait(t))}
 // browser speech recognition: can restart on its own, so the call keeps flowing
 function srListen(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return false;
-  try{rec=new SR();rec.lang='en-NG';rec.interimResults=true;rec.continuous=true;
-    rec.onresult=ev=>{micWorked=true;let fin='',part='';for(const r of ev.results){if(r.isFinal)fin+=r[0].transcript;else part+=r[0].transcript}vText=fin;vstat((fin+' '+part).trim());clearTimeout(vTimer);vTimer=setTimeout(()=>{if(vListening&&(vText||part).trim()){if(!vText)vText=part;stopListen(true)}},1000)};
-    rec.onend=()=>{if(vListening){if(vText.trim())stopListen(true);else{rec=null;vListening=false;if(voiceOn)setTimeout(()=>startListening(true),150)}}};
-    rec.onerror=ev=>{const er=ev&&ev.error;vListening=false;rec=null;setMic('');if(er==='no-speech'||er==='aborted'||er==='network'){if(voiceOn)setTimeout(()=>startListening(true),250)}else if(er==='not-allowed'&&!micWorked){runDemo()}else tapWake(true)};
-    rec.start();vListening=true;setMic('listen');vstat('');return true;
+  try{const r0=new SR();rec=r0;r0.lang='en-NG';r0.interimResults=true;r0.continuous=true;r0.maxAlternatives=1;
+    r0.onresult=ev=>{micWorked=true;let fin='',part='';for(const r of ev.results){if(r.isFinal)fin+=r[0].transcript+' ';else part+=r[0].transcript}
+      vText=(srKeep+' '+fin).replace(/\s+/g,' ').trim();const shown=(vText+' '+part).trim();vstat(shown);armTurn(shown)};
+    r0.onend=()=>{if(rec!==r0)return;rec=null;if(!vListening)return;
+      // the browser stopped on a short pause: carry on listening and keep the words
+      srKeep=vText;vListening=false;if(voiceOn)setTimeout(()=>{if(voiceOn&&!vListening&&!state.busy){const keep=srKeep;if(srListen()){vText=keep}else if(keep.trim()){vText=keep;stopListen(true)}}},60)};
+    r0.onerror=ev=>{const er=ev&&ev.error;if(er==='no-speech'||er==='aborted'||er==='network')return;if(rec===r0){rec=null;vListening=false;setMic('')}if(er==='not-allowed'&&!micWorked){runDemo()}else tapWake(true)};
+    r0.start();vListening=true;setMic('listen');if(!vText)vstat('');return true;
   }catch(e){rec=null;return false}
 }
 // last resort: the whole screen becomes the button, no hunting for the mic
